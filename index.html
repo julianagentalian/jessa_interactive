@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Monster Truck Resume - Jessa Mae M. Ganan</title>
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    background: #133799;
+  }
+
+  canvas {
+    display: block;
+    background: transparent;
+  }
+
+  #ui-layer {
+    position: absolute;
+    top: 20px;
+    width: 100%;
+    text-align: center;
+    color: white;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  #info {
+    position: absolute;
+    bottom: 20px;
+    width: 100%;
+    text-align: center;
+    color: white;
+    font-size: 15px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  button {
+    padding: 10px 20px;
+    font-size: 16px;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  #popup {
+    display: none;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    padding: 25px;
+    border: 3px solid #000;
+    z-index: 10;
+    font-size: 16px;
+    max-width: 500px;
+    text-align: center;
+    box-shadow: 5px 5px 20px rgba(0,0,0,0.5);
+    color: #333;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="ui-layer">
+  <h1>🛻 Monster Truck Resume</h1>
+  <p>Drive to unlock my resume details!</p>
+  <button id="startBtn">▶ START GAME</button>
+</div>
+
+<div id="info">⬅️ ➡️ Move | SPACE Jump</div>
+
+<div id="popup">
+  <p id="popupText" style="white-space: pre-wrap;"></p>
+  <button id="restartBtn" style="display:none;">Restart Game</button>
+  <button id="closeBtn" onclick="document.getElementById('popup').style.display='none'">Close</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<audio id="bgMusic" loop>
+  <source src="assets/song.mp4" type="audio/mpeg">
+</audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const bgMusic = document.getElementById("bgMusic");
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+let gameStarted = false;
+let gameFinished = false;
+
+let truck = {
+  x: 100, 
+  y: 275, 
+  width: 130,
+  height: 100,
+  dy: 0,
+  gravity: 1,
+  jumpPower: -25,
+  grounded: true
+};
+
+let ground = window.innerHeight - 100;
+let speed = 6;
+let cameraX = 0;
+
+let checkpointTexts = [
+  "🎯 CAREER OBJECTIVE\n\nMotivated Computer Engineering graduate with a strong foundation in programming, data structures, and software development.",
+  "👤 BASIC INFORMATION\n\nName: Jessa Mae M. Ganan\nEmail: maeganan1418@gmail.com", 
+  "🎓 EDUCATION\n\nPolytechnic University of the Philippines | Parañaque Campus",
+  "💼 EXPERIENCE\n\nMPT South (Aug – Nov 2025)\nTechnology Technical Support Intern",
+  "🛠️ SKILLS\n\nTECHNICAL SKILLS:\n• C, C++, Java, Python",
+  "✅ FINISH\n\nCongratulations! You have unlocked the entire resume."
+];
+
+let checkpointSpacing = 1000;
+let checkpointWidth = 80;
+let checkpoints = checkpointTexts.map((text, i) => ({
+  x: 800 + i * checkpointSpacing,
+  height: 150 + (i * 10),
+  text,
+  eggCollected: false,
+  isLast: i === checkpointTexts.length - 1
+}));
+
+let keys = {};
+let truckImage = new Image();
+// Path updated to assets/
+truckImage.src = "assets/truck.png";
+
+document.addEventListener("keydown", e => keys[e.code] = true);
+document.addEventListener("keyup", e => keys[e.code] = false);
+
+const startBtn = document.getElementById("startBtn");
+const popup = document.getElementById("popup");
+const popupText = document.getElementById("popupText");
+const restartBtn = document.getElementById("restartBtn");
+
+startBtn.onclick = () => {
+  gameStarted = true;
+  startBtn.style.display = "none";
+  bgMusic.volume = 0.4;
+  bgMusic.play();
+  resetGame();
+};
+
+restartBtn.onclick = () => { location.reload(); };
+
+function resetGame() {
+  ground = canvas.height - 100;
+  truck.x = 100;
+  truck.y = ground - truck.height;
+  truck.dy = 0;
+  truck.grounded = true;
+}
+
+function update() {
+  if (gameStarted && !gameFinished) {
+    if (keys["ArrowRight"]) truck.x += speed;
+    if (keys["ArrowLeft"]) truck.x = Math.max(0, truck.x - speed);
+    if (keys["Space"] && truck.grounded) {
+      truck.dy = truck.jumpPower;
+      truck.grounded = false;
+    }
+
+    truck.dy += truck.gravity;
+    truck.y += truck.dy;
+
+    if (truck.y >= ground - truck.height) {
+      truck.y = ground - truck.height;
+      truck.dy = 0;
+      truck.grounded = true;
+    }
+
+    cameraX = truck.x - 200;
+
+    checkpoints.forEach(cp => {
+      if (truck.x + truck.width > cp.x && truck.x < cp.x + checkpointWidth && truck.y + truck.height > ground - cp.height) {
+        if (truck.dy > 0 && truck.y + truck.height < ground - cp.height + 25) {
+          truck.y = ground - cp.height - truck.height;
+          truck.dy = 0;
+          truck.grounded = true;
+        } else {
+          truck.x -= speed;
+        }
+      }
+      if (truck.x > cp.x && !cp.eggCollected) {
+        cp.eggCollected = true;
+        showPopup(cp.text, cp.isLast);
+      }
+    });
+  }
+  draw();
+  requestAnimationFrame(update);
+}
+
+function showPopup(text, isLast) {
+  popupText.innerText = text;
+  popup.style.display = "block";
+  if (isLast) {
+    gameFinished = true;
+    restartBtn.style.display = "inline-block";
+    document.getElementById('closeBtn').style.display = 'none';
+  } else {
+    setTimeout(() => { if(!gameFinished) popup.style.display = "none"; }, 5000);
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  // Background
+  let grad = ctx.createLinearGradient(0,0,0, canvas.height);
+  grad.addColorStop(0, "#133799");
+  grad.addColorStop(1, "#305bc3");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  // Road
+  ctx.fillStyle = "#222";
+  ctx.fillRect(cameraX, ground, canvas.width, 100);
+  ctx.strokeStyle = "yellow";
+  ctx.setLineDash([40, 20]);
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(cameraX, ground + 50);
+  ctx.lineTo(cameraX + canvas.width, ground + 50);
+  ctx.stroke();
+
+  // Checkpoints
+  checkpoints.forEach(cp => {
+    ctx.fillStyle = "yellow";
+    ctx.fillRect(cp.x, ground - cp.height, checkpointWidth, cp.height);
+    ctx.fillStyle = "#39ff14";
+    ctx.beginPath();
+    ctx.ellipse(cp.x + checkpointWidth/2, ground - cp.height - 40, 15, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Draw Truck
+  if (truckImage.complete && truckImage.naturalHeight !== 0) {
+    ctx.drawImage(truckImage, truck.x, truck.y, truck.width, truck.height);
+  } else {
+    // If image fails, draw a red box so you can still play
+    ctx.fillStyle = "red";
+    ctx.fillRect(truck.x, truck.y, truck.width, truck.height);
+  }
+
+  ctx.restore();
+}
+
+update();
+</script>
+</body>
+</html>
